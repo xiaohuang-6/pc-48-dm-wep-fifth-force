@@ -1,19 +1,21 @@
 PC-000048 (PC-48) standalone pure-stdlib verification
 [OK] Manifest SHA-256 and lossless gzip integrity verified (solve.cpp + 4 shards)
 [OK] Shard audit: 4096 replicas, 102400 modes, 128 zero controls, 1942/3968 (48.94%) negative alpha, repro max_abs=7.747e-08 max_rel=9.273e-06, k*range classes=43/100 (deg diff=0.0e+00)
-[OK] Theorem 1: exact similarity residual=0, Wronskian rel_err max=1.355e-10, Compton-drag EdS d/b-1(z=99)=0.335097, (z=0)=0.003219
+[OK] Theorem 1: eq4 eta residual=0, exact similarity residual=0, Wronskian rel_err max=1.355e-10, Compton-drag EdS d/b-1(z=99)=0.335097, (z=0)=0.003219
 [OK] Theorem 2: quartic exact, Creminelli+14 Eq.14 residual=0, alpha_osc(0.84)=-0.256214744851108, alpha_osc(Planck18)=-0.259032850008178, Yukawa closed-form max GL8 diff=3.331e-16
 [OK] Theorem 3: Euler zero-amp deficit=0.005279786099586, worst_err_db=2.566e-05, worst_err_uv=1.080e-05
-[OK] Theorem 4: RK4 conv=7.502e-11 (late=3.987e-11, DE=5.304e-11), LCDM(a=.01)/EdS(lam=0.1,k=1e-3)=1.2354, LCDM(a_rec)/EdS=15.5579, Grimm+25(z_on=1.0,G=+0.07) dPm=+3.4247e-03, Compton-drag(z=0) u/v-1 / d/b-1=0.01187, memory boost(lam=0.1,k=0.2)=8038.4x
+[OK] Theorem 4: RK4 conv=7.502e-11 (late=3.987e-11, DE=5.304e-11), eq-fd LCDM(a=.01)/EdS(lam=0.1,k=1e-3)=1.2312 (Delta=0.9691, dm=0.7871), eq-fd long=0.9926, LCDM(a_rec)/EdS(P18)=15.5048, Grimm+25(z_on=1.0,G=+0.07) dPm=+3.4247e-03, Compton-drag(z=0) u/v-1 / d/b-1=0.01187, memory boost(fixed-bg illus., lam=0.1,k=0.2)=8038.4x
   [TAMPER PASS] manifest_sha rejected as expected
   [TAMPER PASS] shard_sign rejected as expected
   [TAMPER PASS] degeneracy_count rejected as expected
+  [TAMPER PASS] eq4_eta rejected as expected
   [TAMPER PASS] wronskian rejected as expected
   [TAMPER PASS] quartic rejected as expected
   [TAMPER PASS] creminelli_equiv rejected as expected
   [TAMPER PASS] alpha_osc rejected as expected
   [TAMPER PASS] yukawa_cf rejected as expected
   [TAMPER PASS] euler_deficit rejected as expected
+  [TAMPER PASS] eq_fd_lcdm rejected as expected
   [TAMPER PASS] grimm_mapping rejected as expected
   [TAMPER PASS] grimm_late_onset rejected as expected
-VERDICT: {"claim": "partial_result", "modes_audited": 102400, "problem": "PC-000048", "problem_remains_open": true, "replicas_audited": 4096, "shards_audited": 4, "status": "PASS", "tamper_tests_passed": 11, "theorems_verified": 4}
+VERDICT: {"claim": "partial_result", "modes_audited": 102400, "problem": "PC-000048", "problem_remains_open": true, "replicas_audited": 4096, "shards_audited": 4, "status": "PASS", "tamper_tests_passed": 13, "theorems_verified": 4}

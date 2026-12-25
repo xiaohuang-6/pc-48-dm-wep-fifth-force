@@ -5,9 +5,9 @@ Verifies:
   1. SHA-256 manifest of solve.cpp and all 4 deterministic gzip -9 -n shards.
   2. Full forensic audit of 4,096 replicas (102,400 modes), Euler reproduction,
      sign/control checks, and exact k*range_Mpc 43/100 degeneracy.
-  3. Theorem 1: exact (delta_m, Delta) matrix similarity, Liouville-Wronskian
-     conservation law, alpha=0 Compton-drag relaxation, and velocity/density
-     bias discriminant.
+  3. Theorem 1: exact Eq. (4) Eotvos algebraic identity, exact (delta_m, Delta)
+     matrix similarity, Liouville-Wronskian conservation law, alpha=0
+     Compton-drag relaxation, and velocity/density bias discriminant.
   4. Theorem 2: exact EdS constant-y quartic factorization (and exact
      equivalence to Creminelli et al. 2014 Eq. 14), strict discriminant lower
      bound, coupled vs naive growing exponent, repulsive oscillation threshold
@@ -17,11 +17,13 @@ Verifies:
      cross-checked against composite Gauss-Legendre).
   5. Theorem 3: exact discrete explicit-Euler eigenvalue and amplitude-loss law
      for solve.cpp, plus worst-case ODE error audit.
-  6. Theorem 4: flat LCDM+radiation (Planck 2018) RK4 benchmark with step-halving
-     convergence checks (including split-segment late-onset and DE-proportional
-     profiles for Grimm+25), early-start amplification, growth-memory
-     amplification, and observational bound mapping table.
-  7. Eleven self-contained tamper tests.
+  6. Theorem 4: flat LCDM+radiation (Planck 2018) fixed-background RK4 benchmark
+     with step-halving convergence checks (including split-segment late-onset
+     and DE-proportional profiles for Grimm+25), equal-f_d EdS vs LCDM
+     decomposition (Delta and delta_m), early-start amplification,
+     fixed-background growth-memory illustration, and labeled observational
+     benchmark table.
+  7. Thirteen self-contained tamper tests.
 """
 
 from __future__ import annotations
@@ -587,6 +589,21 @@ def audit_shards(tamper: str | None = None) -> dict:
 
 
 def verify_theorem1(tamper: str | None = None) -> dict:
+    # 0. Exact rational identity for Eq. (4):
+    #    eta = 2*eps_Y/(2+eps_Y) == 2*fd*y*d / (fd*(2+y)*d + 2*fb*b)
+    #    with eps_Y = fd*y*d / (fb*b + fd*d); reduces to 2*fd*y/(2 + fd*y) for b = d.
+    eq_b, eq_d, eq_y = Frac(100, 100), Frac(103, 100), Frac(7, 100)
+    fb_e, fd_e = Frac(2237, 14237), Frac(12000, 14237)
+    eps_y = fd_e * eq_y * eq_d / (fb_e * eq_b + fd_e * eq_d)
+    eta_def = 2 * eps_y / (2 + eps_y)
+    denom_eq4 = fd_e * (2 + eq_y) * eq_d + 2 * fb_e * eq_b
+    if tamper == "eq4_eta":
+        # Missing factor of f_d multiplying y in the denominator (old typo)
+        denom_eq4 = (2 + fd_e * eq_y) * eq_d + 2 * fb_e * eq_b
+    assert eta_def == (2 * fd_e * eq_y * eq_d) / denom_eq4
+    eta_eq_bd = (2 * fd_e * eq_y * eq_d) / (fd_e * (2 + eq_y) * eq_d + 2 * fb_e * eq_d)
+    assert eta_eq_bd == (2 * fd_e * eq_y) / (2 + fd_e * eq_y)
+
     # 1. Exact rational matrix similarity P A P^-1 = B for (delta_m, Delta, delta_m', Delta')
     fb, fd, om, gam, alp = Frac(16, 100), Frac(84, 100), Frac(315, 1000), Frac(14, 10), Frac(7, 1000)
     A = [
@@ -655,6 +672,7 @@ def verify_theorem1(tamper: str | None = None) -> dict:
     b99, d99, v99, u99 = rk4_integrate(100.0, 0.0, 0.1, ar, 0.01, 0.16, 0.84, 1.0, 0.0, 0.0, (0.0, 1.0, 0.0, 1.0), nsteps=1000)
 
     return {
+        "eq4_eta_exact_residual": 0,
         "matrix_similarity_exact_residual": 0,
         "wronskian_rel_errors": wronskian_errs,
         "compton_drag_EdS_z99_db": d99 / b99 - 1.0,
@@ -864,23 +882,50 @@ def verify_theorem4(tamper: str | None = None) -> dict:
     assert conv_de < 1.0e-10, f"DE-prop RK4 convergence failed: {conv_de}"
 
     # EdS vs LCDM(a=0.01) vs LCDM+rad(a_rec) ratios at alpha=0.005
+    # Track both mixed f_d (vs solve.cpp f_d=0.84) and equal f_d (both at Planck 2018 f_d=12000/14237)
+    # plus Delta = d - b and delta_m = fb*b + fd*d ratios at equal f_d.
+    ol_lcdm = 1.0 - om  # strictly flat zero-radiation LCDM (om + ol_lcdm = 1)
     ratios = []
     for rng, k in [(0.1, 0.001), (0.1, 0.1), (1.0, 0.1), (10.0, 0.1), (100.0, 0.1), (100.0, 10.0)]:
-        be, de, _, _ = rk4_integrate(rng, 0.005, k, 0.01, 1.0, 0.16, 0.84, 1.0, 0.0, 0.0, (0.01, 0.01, 0.01, 0.01), nsteps=1200)
-        bl, dl, _, _ = rk4_integrate(rng, 0.005, k, 0.01, 1.0, fb, fd, om, ol, 0.0, (0.01, 0.01, 0.01, 0.01), nsteps=1200)
-        br, dr, _, _ = rk4_integrate(rng, 0.005, k, a_rec, 1.0, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), nsteps=1200)
+        be, de, _, _ = rk4_integrate(rng, 0.005, k, 0.01, 1.0, 0.16, 0.84, 1.0, 0.0, 0.0, (0.01, 0.01, 0.01, 0.01), nsteps=2400)
+        bep, dep, _, _ = rk4_integrate(rng, 0.005, k, 0.01, 1.0, fb, fd, 1.0, 0.0, 0.0, (0.01, 0.01, 0.01, 0.01), nsteps=2400)
+        bl, dl, _, _ = rk4_integrate(rng, 0.005, k, 0.01, 1.0, fb, fd, om, ol_lcdm, 0.0, (0.01, 0.01, 0.01, 0.01), nsteps=2400)
+        br, dr, _, _ = rk4_integrate(rng, 0.005, k, a_rec, 1.0, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), nsteps=2400)
         r_e = de / be - 1.0
+        r_ep = dep / bep - 1.0
         r_l = dl / bl - 1.0
         r_r = dr / br - 1.0
+        Del_ep = dep - bep
+        Del_l = dl - bl
+        dm_ep = fb * bep + fd * dep
+        dm_l = fb * bl + fd * dl
+        if tamper == "eq_fd_lcdm" and rng == 0.1 and k == 0.001:
+            r_ep = r_e  # erroneously substitute mixed-f_d EdS baseline
         ratios.append({
             "range_Mpc": rng,
             "k_Mpc_inv": k,
             "EdS_a01": r_e,
+            "EdS_a01_fdP18": r_ep,
             "LCDM_a01": r_l,
             "LCDM_rad_arec": r_r,
             "LCDM_a01_over_EdS": r_l / r_e,
+            "LCDM_a01_over_EdS_eq_fd": r_l / r_ep,
+            "Delta_LCDM_over_EdS_eq_fd": Del_l / Del_ep,
+            "deltam_LCDM_over_EdS_eq_fd": dm_l / dm_ep,
             "LCDM_arec_over_EdS": r_r / r_e,
+            "LCDM_arec_over_EdS_eq_fd": r_r / r_ep,
         })
+    # Verify equal-f_d EdS->LCDM shifts and mechanism (Delta drops ~3%, delta_m drops ~21%)
+    assert 1.230 < ratios[0]["LCDM_a01_over_EdS_eq_fd"] < 1.233
+    assert 0.991 < ratios[-1]["LCDM_a01_over_EdS_eq_fd"] < 0.994
+    assert 0.96 < ratios[0]["Delta_LCDM_over_EdS_eq_fd"] < 0.98
+    assert 0.78 < ratios[0]["deltam_LCDM_over_EdS_eq_fd"] < 0.80
+    assert abs(ratios[0]["LCDM_a01_over_EdS"] / ratios[0]["LCDM_a01_over_EdS_eq_fd"] - (fd / 0.84)) < 1.0e-5
+    # Verify (a0^2 H0)/(a^2 H) falls faster in LCDM than EdS at a=1
+    inv_a2H_eds = (0.01 ** 2 * 0.01 ** -1.5) / 1.0
+    inv_a2H_lcdm = (0.01 ** 2 * math.sqrt(om * 0.01 ** -3 + ol_lcdm)) / math.sqrt(om + ol_lcdm)
+    inv_a2H_ratio_z0 = inv_a2H_lcdm / inv_a2H_eds
+    assert 0.55 < inv_a2H_ratio_z0 < 0.57
 
     # Interval-certified Grimm+25 coupling conversion alpha = Gamma / f_d at Planck 2018
     fd_iv = IV.from_frac(12000, 14237)
@@ -910,22 +955,24 @@ def verify_theorem4(tamper: str | None = None) -> dict:
         eta = 2.0 * eps_y / (2.0 + eps_y)
         return d / b - 1.0, u / v - 1.0, dfs8, dpm, eta
 
-    # Observational bound mapping table (LCDM+rad)
-    # Note: Grimm+25 (arXiv:2502.12843) maps Gamma ~ f_d * alpha (so alpha = Gamma / f_d)
-    # and assumes the fifth force is negligible at early time -> baseline late onset z_on = 1.0.
+    # Observational benchmark table (fixed-background LCDM+rad Eq. 1; NOT full scalar-field model predictions)
+    # Note: Constant-coupling a_rec rows omit background DM mass-evolution & expansion terms (e.g., Clini+26 Eqs. 3-5
+    # give beta*f^2 rather than (3/5)*beta*f^2; Costa+26 arXiv:2510.00098 shows total density perturbation growth
+    # cancels at leading order for a massless linearly coupled scalar) and are labeled as fixed-bg. illustrations.
+    # Grimm+25 (arXiv:2502.12843) maps Gamma ~ f_d * alpha (so alpha = Gamma / f_d) with late onset z_on = 1.0.
     fd_map = 1.0 if tamper == "grimm_mapping" else fd
     z_on_grimm = 1089.0 if tamper == "grimm_late_onset" else 1.0
     obs_specs = [
-        ("Desmond+26 stat (lam=8, k=0.1, z=0)", 7.7e-4, 8.0, 0.1, 0.0, None, None),
-        ("Desmond+26 sys (lam=8, k=0.1, z=0)", 1.7e-3, 8.0, 0.1, 0.0, None, None),
-        ("Desmond+26 sys (lam=100, k=0.1, z=0)", 1.7e-3, 100.0, 0.1, 0.0, None, None),
-        ("Clini+26 hint (0.005, lam=100, k=0.1, z=0)", 0.005, 100.0, 0.1, 0.0, None, None),
-        ("Grimm+25 Gamma=+0.07 (alpha=+0.07/fd, z_on=1.0, lam=100, k=0.1, z=0.55)", 0.07 / fd_map, 100.0, 0.1, 0.55, z_on_grimm, 0.07),
-        ("Grimm+25 Gamma=-0.21 (alpha=-0.21/fd, z_on=1.0, lam=100, k=0.1, z=0.55)", -0.21 / fd_map, 100.0, 0.1, 0.55, z_on_grimm, -0.21),
-        ("Grimm+25 fcst Gamma=+0.02 (alpha=+0.02/fd, z_on=1.0, lam=100, k=0.1, z=0.55)", 0.02 / fd_map, 100.0, 0.1, 0.55, z_on_grimm, 0.02),
-        ("Kesden+06 10% (lam=100, k=0.1, z=0)", 0.10, 100.0, 0.1, 0.0, None, None),
-        ("Short lam=0.1 (alpha=0.07, k=0.2, z=0; illustrative a_rec)", 0.07, 0.1, 0.2, 0.0, None, None),
-        ("Short lam=1.0 (alpha=0.07, k=0.2, z=0; illustrative a_rec)", 0.07, 1.0, 0.2, 0.0, None, None),
+        ("Desmond+26 stat (lam=8, k=0.1, z=0; fixed-bg illus., a_rec)", 7.7e-4, 8.0, 0.1, 0.0, None, None),
+        ("Desmond+26 sys (lam=8, k=0.1, z=0; fixed-bg illus., a_rec)", 1.7e-3, 8.0, 0.1, 0.0, None, None),
+        ("Desmond+26 sys (lam=100, k=0.1, z=0; fixed-bg illus., a_rec)", 1.7e-3, 100.0, 0.1, 0.0, None, None),
+        ("Clini+26 hint (0.005, lam=100, k=0.1, z=0; fixed-bg illus., a_rec)", 0.005, 100.0, 0.1, 0.0, None, None),
+        ("Grimm+25 Gamma=+0.07 (alpha=+0.07/fd, z_on=1.0, lam=100, k=0.1, z=0.55; fixed-bg)", 0.07 / fd_map, 100.0, 0.1, 0.55, z_on_grimm, 0.07),
+        ("Grimm+25 Gamma=-0.21 (alpha=-0.21/fd, z_on=1.0, lam=100, k=0.1, z=0.55; fixed-bg)", -0.21 / fd_map, 100.0, 0.1, 0.55, z_on_grimm, -0.21),
+        ("Grimm+25 fcst Gamma=+0.02 (alpha=+0.02/fd, z_on=1.0, lam=100, k=0.1, z=0.55; fixed-bg)", 0.02 / fd_map, 100.0, 0.1, 0.55, z_on_grimm, 0.02),
+        ("Kesden+06 10% (lam=100, k=0.1, z=0; fixed-bg illus., a_rec)", 0.10, 100.0, 0.1, 0.0, None, None),
+        ("Short lam=0.1 (alpha=0.07, k=0.2, z=0; fixed-bg illus., a_rec)", 0.07, 0.1, 0.2, 0.0, None, None),
+        ("Short lam=1.0 (alpha=0.07, k=0.2, z=0; fixed-bg illus., a_rec)", 0.07, 1.0, 0.2, 0.0, None, None),
     ]
     obs_rows = []
     for label, alp, rng, k, z, z_on, g_eq in obs_specs:
@@ -1025,10 +1072,12 @@ def verify_theorem4(tamper: str | None = None) -> dict:
     assert obs_rows[8]["delta_Pm_frac"] / obs_rows[8]["eta_inst"] > 8000.0
 
     return {
-        "planck18_params": {"h": h, "om": om, "ol": ol, "or": orr, "fb": fb, "fd": fd},
+        "planck18_params": {"h": h, "om": om, "ol": ol, "ol_lcdm_flat_norad": ol_lcdm, "or": orr, "fb": fb, "fd": fd},
         "rk4_step_halving_rel_err": conv_err,
         "rk4_late_onset_rel_err": conv_late,
         "rk4_de_prop_rel_err": conv_de,
+        "fd_shift_factor_p18_over_084": fd / 0.84,
+        "inv_a2H_lcdm_over_eds_z0": inv_a2H_ratio_z0,
         "eds_vs_lcdm_ratios": ratios,
         "grimm25_coupling_conversion": grimm_conv,
         "grimm25_neg_margin_above_alpha_osc_p18": grimm_neg_margin,
@@ -1043,12 +1092,14 @@ def run_tamper_tests(worst_case: tuple[float, float, float]) -> int:
         ("manifest_sha", lambda: verify_manifest("manifest_sha")),
         ("shard_sign", lambda: audit_shards("shard_sign")),
         ("degeneracy_count", lambda: audit_shards("degeneracy_count")),
+        ("eq4_eta", lambda: verify_theorem1("eq4_eta")),
         ("wronskian", lambda: verify_theorem1("wronskian")),
         ("quartic", lambda: verify_theorem2("quartic")),
         ("creminelli_equiv", lambda: verify_theorem2("creminelli_equiv")),
         ("alpha_osc", lambda: verify_theorem2("alpha_osc")),
         ("yukawa_cf", lambda: verify_theorem2("yukawa_cf")),
         ("euler_deficit", lambda: verify_theorem3(worst_case, "euler_deficit")),
+        ("eq_fd_lcdm", lambda: verify_theorem4("eq_fd_lcdm")),
         ("grimm_mapping", lambda: verify_theorem4("grimm_mapping")),
         ("grimm_late_onset", lambda: verify_theorem4("grimm_late_onset")),
     ]
@@ -1082,7 +1133,7 @@ def main() -> int:
 
     t1 = verify_theorem1()
     print(
-        f"[OK] Theorem 1: exact similarity residual=0, "
+        f"[OK] Theorem 1: eq4 eta residual=0, exact similarity residual=0, "
         f"Wronskian rel_err max={max(t1['wronskian_rel_errors'].values()):.3e}, "
         f"Compton-drag EdS d/b-1(z=99)={t1['compton_drag_EdS_z99_db']:.6f}, "
         f"(z=0)={t1['compton_drag_EdS_z0_db']:.6f}"
@@ -1106,11 +1157,13 @@ def main() -> int:
     print(
         f"[OK] Theorem 4: RK4 conv={t4['rk4_step_halving_rel_err']:.3e} "
         f"(late={t4['rk4_late_onset_rel_err']:.3e}, DE={t4['rk4_de_prop_rel_err']:.3e}), "
-        f"LCDM(a=.01)/EdS(lam=0.1,k=1e-3)={t4['eds_vs_lcdm_ratios'][0]['LCDM_a01_over_EdS']:.4f}, "
-        f"LCDM(a_rec)/EdS={t4['eds_vs_lcdm_ratios'][0]['LCDM_arec_over_EdS']:.4f}, "
+        f"eq-fd LCDM(a=.01)/EdS(lam=0.1,k=1e-3)={t4['eds_vs_lcdm_ratios'][0]['LCDM_a01_over_EdS_eq_fd']:.4f} "
+        f"(Delta={t4['eds_vs_lcdm_ratios'][0]['Delta_LCDM_over_EdS_eq_fd']:.4f}, dm={t4['eds_vs_lcdm_ratios'][0]['deltam_LCDM_over_EdS_eq_fd']:.4f}), "
+        f"eq-fd long={t4['eds_vs_lcdm_ratios'][-1]['LCDM_a01_over_EdS_eq_fd']:.4f}, "
+        f"LCDM(a_rec)/EdS(P18)={t4['eds_vs_lcdm_ratios'][0]['LCDM_arec_over_EdS_eq_fd']:.4f}, "
         f"Grimm+25(z_on=1.0,G=+0.07) dPm={t4['observational_mapping'][4]['delta_Pm_frac']:+.4e}, "
         f"Compton-drag(z=0) u/v-1 / d/b-1={t4['compton_drag_lcdm_rad'][-1]['ratio_uv_to_db']:.5f}, "
-        f"memory boost(lam=0.1,k=0.2)={t4['observational_mapping'][8]['delta_Pm_frac']/t4['observational_mapping'][8]['eta_inst']:.1f}x"
+        f"memory boost(fixed-bg illus., lam=0.1,k=0.2)={t4['observational_mapping'][8]['delta_Pm_frac']/t4['observational_mapping'][8]['eta_inst']:.1f}x"
     )
 
     n_tamper = run_tamper_tests(audit["worst_euler_case"])
@@ -1120,7 +1173,7 @@ def main() -> int:
             "claim": "partial result",
             "problem": "PC-000048",
             "problem_remains_open": True,
-            "revision": 1,
+            "revision": 2,
             "shard_audit": audit,
             "short_id": "PC-48",
             "theorem_1": t1,

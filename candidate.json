@@ -2,6 +2,7 @@
   "claim": "partial result",
   "problem": "PC-000048",
   "problem_remains_open": true,
+  "revision": 1,
   "shard_audit": {
     "distinct_k_range_keys": 43,
     "max_degeneracy_diff": 0.0,
@@ -156,6 +157,7 @@
         "slope_naive_3fd_over_5": "0.504000000000000"
       }
     },
+    "creminelli_eq14_exact_residual": 0,
     "yukawa_closed_form_max_gl8_diff": 3.3306690738754696e-16,
     "yukawa_table": [
       {
@@ -290,6 +292,200 @@
         "range_Mpc": 100.0
       }
     ],
+    "grimm25_coupling_conversion": {
+      "+0.02": {
+        "alpha_equiv": "0.023728333333333",
+        "alpha_over_fd_sq": "0.028151690138888",
+        "margin_above_alpha_osc": "0.282761183341512"
+      },
+      "+0.07": {
+        "alpha_equiv": "0.083049166666666",
+        "alpha_over_fd_sq": "0.098530915486111",
+        "margin_above_alpha_osc": "0.342082016674845"
+      },
+      "-0.21": {
+        "alpha_equiv": "-0.249147500000000",
+        "alpha_over_fd_sq": "-0.295592746458333",
+        "margin_above_alpha_osc": "0.009885350008178"
+      }
+    },
+    "grimm25_neg_margin_above_alpha_osc_p18": 0.009885350008178957,
+    "grimm25_onset_sensitivity": {
+      "de_proportional": [
+        {
+          "Gamma_0": 0.1,
+          "Gamma_z055": 0.053904985975846746,
+          "alpha_0": 0.11864166666666667,
+          "d_over_b_minus_1": 0.005150100635359145,
+          "delta_Pm_frac": 0.009535593495735073,
+          "delta_fs8_frac": 0.01830696828422762,
+          "eta_inst": 0.05231937382060819,
+          "u_over_v_minus_1": 0.01973351703886017
+        },
+        {
+          "Gamma_0": -0.34,
+          "Gamma_z055": -0.18327695231787894,
+          "alpha_0": -0.4033816666666667,
+          "d_over_b_minus_1": -0.017395265656657388,
+          "delta_Pm_frac": -0.031831500196675355,
+          "delta_fs8_frac": -0.061390708475985156,
+          "eta_inst": -0.2002332954477404,
+          "u_over_v_minus_1": -0.06659551181163148
+        }
+      ],
+      "step_onset": [
+        {
+          "Gamma": 0.07,
+          "alpha": 0.08304916666666667,
+          "d_over_b_minus_1": 0.0007159765195055012,
+          "delta_Pm_frac": 0.001209568228318858,
+          "delta_fs8_frac": 0.010133997920875215,
+          "eta_inst": 0.06736926748840867,
+          "onset": "z_on=0.8",
+          "u_over_v_minus_1": 0.01197853683477712
+        },
+        {
+          "Gamma": 0.07,
+          "alpha": 0.08304916666666667,
+          "d_over_b_minus_1": 0.002018534898490243,
+          "delta_Pm_frac": 0.003424658533720759,
+          "delta_fs8_frac": 0.016624934981469774,
+          "eta_inst": 0.0673825589676874,
+          "onset": "z_on=1.0",
+          "u_over_v_minus_1": 0.01950671645879498
+        },
+        {
+          "Gamma": 0.07,
+          "alpha": 0.08304916666666667,
+          "d_over_b_minus_1": 0.008465688838139807,
+          "delta_Pm_frac": 0.014725727574088854,
+          "delta_fs8_frac": 0.03270005472996784,
+          "eta_inst": 0.06744791724346177,
+          "onset": "z_on=1.7",
+          "u_over_v_minus_1": 0.036761809829295
+        },
+        {
+          "Gamma": 0.07,
+          "alpha": 0.08304916666666667,
+          "d_over_b_minus_1": 0.011372120803287089,
+          "delta_Pm_frac": 0.02004221132876305,
+          "delta_fs8_frac": 0.037700527945513596,
+          "eta_inst": 0.06747714979437572,
+          "onset": "z_on=2.0",
+          "u_over_v_minus_1": 0.04146196289293713
+        },
+        {
+          "Gamma": 0.07,
+          "alpha": 0.08304916666666667,
+          "d_over_b_minus_1": 0.07033135294648374,
+          "delta_Pm_frac": 0.5156292944679166,
+          "delta_fs8_frac": 0.2747958022966286,
+          "eta_inst": 0.06804079011922004,
+          "onset": "a_rec (illustrative, not implied by bound)",
+          "u_over_v_minus_1": 0.0706010968371813
+        },
+        {
+          "Gamma": -0.21,
+          "alpha": -0.2491475,
+          "d_over_b_minus_1": -0.002146824893113908,
+          "delta_Pm_frac": -0.0036224419596765367,
+          "delta_fs8_frac": -0.030370825214004027,
+          "eta_inst": -0.23346257165659257,
+          "onset": "z_on=0.8",
+          "u_over_v_minus_1": -0.03590401874865545
+        },
+        {
+          "Gamma": -0.21,
+          "alpha": -0.2491475,
+          "d_over_b_minus_1": -0.0060464274325851,
+          "delta_Pm_frac": -0.010223039565040115,
+          "delta_fs8_frac": -0.049723613660661026,
+          "eta_inst": -0.2333016720995543,
+          "onset": "z_on=1.0",
+          "u_over_v_minus_1": -0.058383474157975956
+        },
+        {
+          "Gamma": -0.21,
+          "alpha": -0.2491475,
+          "d_over_b_minus_1": -0.02522015950595302,
+          "delta_Pm_frac": -0.04320284058823365,
+          "delta_fs8_frac": -0.09669252447643195,
+          "eta_inst": -0.23249518400798813,
+          "onset": "z_on=1.7",
+          "u_over_v_minus_1": -0.10937029207779747
+        },
+        {
+          "Gamma": -0.21,
+          "alpha": -0.2491475,
+          "d_over_b_minus_1": -0.03379011919980446,
+          "delta_Pm_frac": -0.05830505401651376,
+          "delta_fs8_frac": -0.11083874960322371,
+          "eta_inst": -0.23212623098161067,
+          "onset": "z_on=2.0",
+          "u_over_v_minus_1": -0.12307303023288019
+        },
+        {
+          "Gamma": -0.21,
+          "alpha": -0.2491475,
+          "d_over_b_minus_1": -0.20076902463416535,
+          "delta_Pm_frac": -0.7188673433023789,
+          "delta_fs8_frac": -0.5266805970774447,
+          "eta_inst": -0.22369051877757862,
+          "onset": "a_rec (illustrative, not implied by bound)",
+          "u_over_v_minus_1": -0.20177437061246384
+        },
+        {
+          "Gamma": 0.02,
+          "alpha": 0.023728333333333334,
+          "d_over_b_minus_1": 0.00020454592985807984,
+          "delta_Pm_frac": 0.0003454842991101881,
+          "delta_fs8_frac": 0.002894897728661805,
+          "eta_inst": 0.019721336250935705,
+          "onset": "z_on=0.8",
+          "u_over_v_minus_1": 0.0034219017477337133
+        },
+        {
+          "Gamma": 0.02,
+          "alpha": 0.023728333333333334,
+          "d_over_b_minus_1": 0.0005765681043465865,
+          "delta_Pm_frac": 0.0009776059041806118,
+          "delta_fs8_frac": 0.004747408111467122,
+          "eta_inst": 0.019722476891723986,
+          "onset": "z_on=1.0",
+          "u_over_v_minus_1": 0.005571022714978113
+        },
+        {
+          "Gamma": 0.02,
+          "alpha": 0.023728333333333334,
+          "d_over_b_minus_1": 0.0024157535534556906,
+          "delta_Pm_frac": 0.004190627841757388,
+          "delta_fs8_frac": 0.009318838961685616,
+          "eta_inst": 0.019728105429380974,
+          "onset": "z_on=1.7",
+          "u_over_v_minus_1": 0.010487833694203363
+        },
+        {
+          "Gamma": 0.02,
+          "alpha": 0.023728333333333334,
+          "d_over_b_minus_1": 0.0032436146449998926,
+          "delta_Pm_frac": 0.005694965554596587,
+          "delta_fs8_frac": 0.010732878537657475,
+          "eta_inst": 0.019730633277741896,
+          "onset": "z_on=2.0",
+          "u_over_v_minus_1": 0.011824014589497
+        },
+        {
+          "Gamma": 0.02,
+          "alpha": 0.023728333333333334,
+          "d_over_b_minus_1": 0.01994428625532496,
+          "delta_Pm_frac": 0.12663245455894012,
+          "delta_fs8_frac": 0.07221870511494943,
+          "eta_inst": 0.019780885963292576,
+          "onset": "a_rec (illustrative, not implied by bound)",
+          "u_over_v_minus_1": 0.02002620031994584
+        }
+      ]
+    },
     "observational_mapping": [
       {
         "alpha": 0.00077,
@@ -299,6 +495,7 @@
         "delta_fs8_frac": 0.0021687692296177286,
         "eta_inst": 0.00025326416000972314,
         "k_Mpc_inv": 0.1,
+        "onset": "a_rec",
         "range_Mpc": 8.0,
         "u_over_v_minus_1": 0.0004500901711690375,
         "z": 0.0
@@ -311,6 +508,7 @@
         "delta_fs8_frac": 0.004794160653913471,
         "eta_inst": 0.0005591298842979444,
         "k_Mpc_inv": 0.1,
+        "onset": "a_rec",
         "range_Mpc": 8.0,
         "u_over_v_minus_1": 0.0009937687018721775,
         "z": 0.0
@@ -323,6 +521,7 @@
         "delta_fs8_frac": 0.005237008076806049,
         "eta_inst": 0.0014180105385571738,
         "k_Mpc_inv": 0.1,
+        "onset": "a_rec",
         "range_Mpc": 100.0,
         "u_over_v_minus_1": 0.0014280701715541078,
         "z": 0.0
@@ -335,44 +534,51 @@
         "delta_fs8_frac": 0.01547707820840638,
         "eta_inst": 0.004166686969318978,
         "k_Mpc_inv": 0.1,
+        "onset": "a_rec",
         "range_Mpc": 100.0,
         "u_over_v_minus_1": 0.004202007601259439,
         "z": 0.0
       },
       {
-        "alpha": 0.07,
-        "case": "Grimm+25 +7% (lam=100, k=0.1, z=0.55)",
-        "d_over_b_minus_1": 0.05918522443844232,
-        "delta_Pm_frac": 0.420165156114644,
-        "delta_fs8_frac": 0.22737210427836585,
-        "eta_inst": 0.05757076229878522,
+        "Gamma_equiv": 0.07,
+        "alpha": 0.08304916666666667,
+        "case": "Grimm+25 Gamma=+0.07 (alpha=+0.07/fd, z_on=1.0, lam=100, k=0.1, z=0.55)",
+        "d_over_b_minus_1": 0.002018534898490243,
+        "delta_Pm_frac": 0.003424658533720759,
+        "delta_fs8_frac": 0.016624934981469774,
+        "eta_inst": 0.0673825589676874,
         "k_Mpc_inv": 0.1,
+        "onset": "z_on=1.0",
         "range_Mpc": 100.0,
-        "u_over_v_minus_1": 0.05941581154044839,
+        "u_over_v_minus_1": 0.01950671645879498,
         "z": 0.55
       },
       {
-        "alpha": -0.21,
-        "case": "Grimm+25 -21% (lam=100, k=0.1, z=0.55)",
-        "d_over_b_minus_1": -0.1703965242167389,
-        "delta_Pm_frac": -0.6562615610850784,
-        "delta_fs8_frac": -0.46674010591682535,
-        "eta_inst": -0.18669929754314626,
+        "Gamma_equiv": -0.21,
+        "alpha": -0.2491475,
+        "case": "Grimm+25 Gamma=-0.21 (alpha=-0.21/fd, z_on=1.0, lam=100, k=0.1, z=0.55)",
+        "d_over_b_minus_1": -0.0060464274325851,
+        "delta_Pm_frac": -0.010223039565040115,
+        "delta_fs8_frac": -0.049723613660661026,
+        "eta_inst": -0.2333016720995543,
         "k_Mpc_inv": 0.1,
+        "onset": "z_on=1.0",
         "range_Mpc": 100.0,
-        "u_over_v_minus_1": -0.1712379777285885,
+        "u_over_v_minus_1": -0.058383474157975956,
         "z": 0.55
       },
       {
-        "alpha": 0.02,
-        "case": "Grimm+25 fcst 2% (lam=100, k=0.1, z=0.55)",
-        "d_over_b_minus_1": 0.016802293686008163,
-        "delta_Pm_frac": 0.10574617213965176,
-        "delta_fs8_frac": 0.060555298685772696,
-        "eta_inst": 0.01669084565363753,
+        "Gamma_equiv": 0.02,
+        "alpha": 0.023728333333333334,
+        "case": "Grimm+25 fcst Gamma=+0.02 (alpha=+0.02/fd, z_on=1.0, lam=100, k=0.1, z=0.55)",
+        "d_over_b_minus_1": 0.0005765681043465865,
+        "delta_Pm_frac": 0.0009776059041806118,
+        "delta_fs8_frac": 0.004747408111467122,
+        "eta_inst": 0.019722476891723986,
         "k_Mpc_inv": 0.1,
+        "onset": "z_on=1.0",
         "range_Mpc": 100.0,
-        "u_over_v_minus_1": 0.01687158311882908,
+        "u_over_v_minus_1": 0.005571022714978113,
         "z": 0.55
       },
       {
@@ -383,30 +589,33 @@
         "delta_fs8_frac": 0.35617979034524705,
         "eta_inst": 0.0810673202394983,
         "k_Mpc_inv": 0.1,
+        "onset": "a_rec",
         "range_Mpc": 100.0,
         "u_over_v_minus_1": 0.08502178808004213,
         "z": 0.0
       },
       {
         "alpha": 0.07,
-        "case": "Short lam=0.1 (alpha=0.07, k=0.2, z=0)",
+        "case": "Short lam=0.1 (alpha=0.07, k=0.2, z=0; illustrative a_rec)",
         "d_over_b_minus_1": 0.005264066558015479,
         "delta_Pm_frac": 0.18978932105704027,
         "delta_fs8_frac": 0.09085300677482966,
         "eta_inst": 2.3610188932015638e-05,
         "k_Mpc_inv": 0.2,
+        "onset": "a_rec",
         "range_Mpc": 0.1,
         "u_over_v_minus_1": 0.0006331097842624533,
         "z": 0.0
       },
       {
         "alpha": 0.07,
-        "case": "Short lam=1.0 (alpha=0.07, k=0.2, z=0)",
+        "case": "Short lam=1.0 (alpha=0.07, k=0.2, z=0; illustrative a_rec)",
         "d_over_b_minus_1": 0.030894079292329346,
         "delta_Pm_frac": 0.3556354330120375,
         "delta_fs8_frac": 0.16891458238054247,
         "eta_inst": 0.0022774165119491584,
         "k_Mpc_inv": 0.2,
+        "onset": "a_rec",
         "range_Mpc": 1.0,
         "u_over_v_minus_1": 0.012709200778832308,
         "z": 0.0
@@ -420,6 +629,8 @@
       "om": 0.3137721026737606,
       "or": 9.21996703231528e-05
     },
+    "rk4_de_prop_rel_err": 5.3040489047516934e-11,
+    "rk4_late_onset_rel_err": 3.9874627430373597e-11,
     "rk4_step_halving_rel_err": 7.50204074933683e-11
   },
   "title": "Universality of free fall for dark matter and ordinary matter"

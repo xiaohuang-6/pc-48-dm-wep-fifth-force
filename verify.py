@@ -8,17 +8,20 @@ Verifies:
   3. Theorem 1: exact (delta_m, Delta) matrix similarity, Liouville-Wronskian
      conservation law, alpha=0 Compton-drag relaxation, and velocity/density
      bias discriminant.
-  4. Theorem 2: exact EdS constant-y quartic factorization, strict discriminant
-     lower bound, coupled vs naive growing exponent, repulsive oscillation
-     threshold alpha_osc, exact O(alpha) closed-form constant-y and finite-range
-     Yukawa integrals (via 60-digit pure-stdlib outward-rounded integer
-     interval arithmetic cross-checked against composite Gauss-Legendre).
+  4. Theorem 2: exact EdS constant-y quartic factorization (and exact
+     equivalence to Creminelli et al. 2014 Eq. 14), strict discriminant lower
+     bound, coupled vs naive growing exponent, repulsive oscillation threshold
+     alpha_osc (with corrected Grimm+25 alpha = Gamma/f_d comparison), exact
+     O(alpha) closed-form constant-y and finite-range Yukawa integrals (via
+     60-digit pure-stdlib outward-rounded integer interval arithmetic
+     cross-checked against composite Gauss-Legendre).
   5. Theorem 3: exact discrete explicit-Euler eigenvalue and amplitude-loss law
      for solve.cpp, plus worst-case ODE error audit.
   6. Theorem 4: flat LCDM+radiation (Planck 2018) RK4 benchmark with step-halving
-     convergence checks, early-start amplification, growth-memory amplification,
-     and observational bound mapping table.
-  7. Eight self-contained tamper tests.
+     convergence checks (including split-segment late-onset and DE-proportional
+     profiles for Grimm+25), early-start amplification, growth-memory
+     amplification, and observational bound mapping table.
+  7. Eleven self-contained tamper tests.
 """
 
 from __future__ import annotations
@@ -341,6 +344,54 @@ def rk4_integrate(rng: float, amp: float, k: float, a0: float, a1: float,
     return y  # type: ignore[return-value]
 
 
+def rk4_integrate_step_onset(rng: float, amp: float, k: float, a0: float, a_on: float, a1: float,
+                             fb: float, fd: float, om: float, ol: float, orr: float,
+                             init: tuple[float, float, float, float],
+                             n1: int = 1200, n2: int = 1200) -> tuple[float, float, float, float]:
+    """Split-segment RK4: alpha=0 on [a0, a_on], constant alpha=amp on [a_on, a1]."""
+    if a_on <= a0:
+        return rk4_integrate(rng, amp, k, a0, a1, fb, fd, om, ol, orr, init, nsteps=n1 + n2)
+    if a_on >= a1:
+        return rk4_integrate(rng, 0.0, k, a0, a1, fb, fd, om, ol, orr, init, nsteps=n1 + n2)
+    mid = rk4_integrate(rng, 0.0, k, a0, a_on, fb, fd, om, ol, orr, init, nsteps=n1)
+    return rk4_integrate(rng, amp, k, a_on, a1, fb, fd, om, ol, orr, mid, nsteps=n2)
+
+
+def rk4_integrate_de_prop(rng: float, gamma0: float, k: float, a0: float, a1: float,
+                          fb: float, fd: float, om: float, ol: float, orr: float,
+                          init: tuple[float, float, float, float], nsteps: int = 1200) -> tuple[float, float, float, float]:
+    """RK4 with dark-energy-proportional coupling alpha(a) = (gamma0/fd) * Omega_L(a)/Omega_L,0."""
+    def rhs(N: float, state: tuple[float, ...]) -> tuple[float, ...]:
+        b, d, v, u = state
+        a = math.exp(N)
+        a3 = om * (a ** -3)
+        a4 = orr * (a ** -4)
+        E2 = a4 + a3 + ol
+        dlnE2 = (-4.0 * a4 - 3.0 * a3) / E2
+        gamma = 2.0 + 0.5 * dlnE2
+        om_m = a3 / E2
+        alp_a = (gamma0 / fd) / E2  # Omega_L(a) / Omega_L,0 = (ol / E2) / ol = 1 / E2
+        mass = fb * b + fd * d
+        y_val = alp_a * k * k / (k * k + (a / rng) ** 2)
+        return (v, u, -gamma * v + 1.5 * om_m * mass, -gamma * u + 1.5 * om_m * (mass + fd * d * y_val))
+
+    n0 = math.log(a0)
+    n1 = math.log(a1)
+    h = (n1 - n0) / nsteps
+    y = init
+    for j in range(nsteps):
+        t = n0 + j * h
+        k1 = rhs(t, y)
+        y2 = tuple(y[m] + 0.5 * h * k1[m] for m in range(4))
+        k2 = rhs(t + 0.5 * h, y2)
+        y3 = tuple(y[m] + 0.5 * h * k2[m] for m in range(4))
+        k3 = rhs(t + 0.5 * h, y3)
+        y4 = tuple(y[m] + h * k3[m] for m in range(4))
+        k4 = rhs(t + h, y4)
+        y = tuple(y[m] + (h / 6.0) * (k1[m] + 2.0 * k2[m] + 2.0 * k3[m] + k4[m]) for m in range(4))
+    return y  # type: ignore[return-value]
+
+
 def det4(cols: list[tuple[float, float, float, float]]) -> float:
     m = [[cols[c][r] for c in range(4)] for r in range(4)]
     det = 1.0
@@ -629,6 +680,27 @@ def verify_theorem2(tamper: str | None = None) -> dict:
             q_s += Frac(1, 1000)
         assert det_block == q_s
 
+    # 1b. Exact rational equivalence to Creminelli et al. (2014, arXiv:1312.6074) Eq. (14):
+    #     with w_A = f_b, w_B = f_d, b_C = d/b, alpha = 2*alpha_C^2, and s = (3/2)*(f_b + f_d*b_C),
+    #     q_s(s) == (9/4)*f_d*b_C * [ f_d*b_C + f_b*(1 - 1/b_C) - f_d*(1 + 2*alpha_C^2) ].
+    for fd_f, alp_c, b_c in [
+        (Frac(84, 100), Frac(1, 10), Frac(11, 10)),
+        (Frac(12000, 14237), Frac(3, 20), Frac(105, 100)),
+        (Frac(7, 10), Frac(1, 5), Frac(9, 10)),
+    ]:
+        fb_f = 1 - fd_f
+        alp_f = 2 * alp_c * alp_c
+        if tamper == "creminelli_equiv":
+            alp_f = alp_c * alp_c  # wrong factor of 2
+        s_c = Frac(3, 2) * (fb_f + fd_f * b_c)
+        q_c = s_c * s_c - Frac(3, 2) * (1 + fd_f * alp_f) * s_c + Frac(9, 4) * fb_f * fd_f * alp_f
+        crem_lhs = fd_f * b_c + fb_f * (1 - Frac(1, 1) / b_c) - fd_f * (1 + 2 * alp_c * alp_c)
+        assert q_c == Frac(9, 4) * fd_f * b_c * crem_lhs
+        # Also verify b_C = 0 is never a root for 0 < f_d < 1
+        s_zero = Frac(3, 2) * fb_f
+        q_zero = s_zero * s_zero - Frac(3, 2) * (1 + fd_f * alp_f) * s_zero + Frac(9, 4) * fb_f * fd_f * alp_f
+        assert q_zero == -Frac(9, 4) * fb_f * fd_f and q_zero < 0
+
     # 2. Outward-rounded 60-digit interval enclosures for solve.cpp & Planck 2018
     constants = {}
     for label, fdn, fdd in [("solve_cpp", 84, 100), ("Planck18", 12000, 14237)]:
@@ -716,6 +788,7 @@ def verify_theorem2(tamper: str | None = None) -> dict:
 
     return {
         "constants": constants,
+        "creminelli_eq14_exact_residual": 0,
         "const_y_O_alpha_del1": del1_ex,
         "const_y_O_alpha_delp1": delp1_ex,
         "const_y_O_alpha_dm1": dm1_ex,
@@ -757,7 +830,7 @@ def verify_theorem3(worst_case: tuple[float, float, float], tamper: str | None =
     }
 
 
-def verify_theorem4() -> dict:
+def verify_theorem4(tamper: str | None = None) -> dict:
     # Planck 2018 TT,TE,EE+lowE+lensing (arXiv:1807.06209 Table 2)
     h = 0.6736
     ob_h2 = 0.02237
@@ -771,11 +844,24 @@ def verify_theorem4() -> dict:
     fd = oc_h2 / (ob_h2 + oc_h2)
     a_rec = 1.0 / 1090.0
 
-    # RK4 step-halving convergence check on toughest case (a_rec -> 1, radiation, lam=0.1, k=0.2)
+    # RK4 step-halving convergence checks:
+    # (a) toughest constant-coupling case (a_rec -> 1, radiation, lam=0.1, k=0.2)
     y_1200 = rk4_integrate(0.1, 0.07, 0.2, a_rec, 1.0, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), nsteps=1200)
     y_2400 = rk4_integrate(0.1, 0.07, 0.2, a_rec, 1.0, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), nsteps=2400)
     conv_err = max(abs(y_1200[i] - y_2400[i]) / abs(y_2400[i]) for i in range(4))
     assert conv_err < 1.0e-10, f"RK4 convergence failed: {conv_err}"
+    # (b) split-segment late-onset case (z_on=1.0, Gamma=-0.21 -> alpha=-0.21/fd, z=0.55)
+    a_on_1 = 1.0 / (1.0 + 1.0)
+    a_055 = 1.0 / 1.55
+    s_1200 = rk4_integrate_step_onset(100.0, -0.21 / fd, 0.1, a_rec, a_on_1, a_055, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), n1=1200, n2=1200)
+    s_2400 = rk4_integrate_step_onset(100.0, -0.21 / fd, 0.1, a_rec, a_on_1, a_055, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), n1=2400, n2=2400)
+    conv_late = max(abs(s_1200[i] - s_2400[i]) / abs(s_2400[i]) for i in range(4))
+    assert conv_late < 1.0e-10, f"Late-onset RK4 convergence failed: {conv_late}"
+    # (c) DE-proportional case (Gamma_0=-0.34, z=0.55)
+    d_1200 = rk4_integrate_de_prop(100.0, -0.34, 0.1, a_rec, a_055, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), nsteps=1200)
+    d_2400 = rk4_integrate_de_prop(100.0, -0.34, 0.1, a_rec, a_055, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), nsteps=2400)
+    conv_de = max(abs(d_1200[i] - d_2400[i]) / abs(d_2400[i]) for i in range(4))
+    assert conv_de < 1.0e-10, f"DE-prop RK4 convergence failed: {conv_de}"
 
     # EdS vs LCDM(a=0.01) vs LCDM+rad(a_rec) ratios at alpha=0.005
     ratios = []
@@ -796,41 +882,128 @@ def verify_theorem4() -> dict:
             "LCDM_arec_over_EdS": r_r / r_e,
         })
 
-    # Observational bound mapping table (LCDM+rad, a0=a_rec)
-    obs_specs = [
-        ("Desmond+26 stat (lam=8, k=0.1, z=0)", 7.7e-4, 8.0, 0.1, 0.0),
-        ("Desmond+26 sys (lam=8, k=0.1, z=0)", 1.7e-3, 8.0, 0.1, 0.0),
-        ("Desmond+26 sys (lam=100, k=0.1, z=0)", 1.7e-3, 100.0, 0.1, 0.0),
-        ("Clini+26 hint (0.005, lam=100, k=0.1, z=0)", 0.005, 100.0, 0.1, 0.0),
-        ("Grimm+25 +7% (lam=100, k=0.1, z=0.55)", 0.07, 100.0, 0.1, 0.55),
-        ("Grimm+25 -21% (lam=100, k=0.1, z=0.55)", -0.21, 100.0, 0.1, 0.55),
-        ("Grimm+25 fcst 2% (lam=100, k=0.1, z=0.55)", 0.02, 100.0, 0.1, 0.55),
-        ("Kesden+06 10% (lam=100, k=0.1, z=0)", 0.10, 100.0, 0.1, 0.0),
-        ("Short lam=0.1 (alpha=0.07, k=0.2, z=0)", 0.07, 0.1, 0.2, 0.0),
-        ("Short lam=1.0 (alpha=0.07, k=0.2, z=0)", 0.07, 1.0, 0.2, 0.0),
-    ]
-    obs_rows = []
-    for label, alp, rng, k, z in obs_specs:
-        a1 = 1.0 / (1.0 + z)
-        b, d, v, u = rk4_integrate(rng, alp, k, a_rec, a1, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), nsteps=1200)
-        b0, d0, v0, u0 = rk4_integrate(rng, 0.0, k, a_rec, a1, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), nsteps=1200)
+    # Interval-certified Grimm+25 coupling conversion alpha = Gamma / f_d at Planck 2018
+    fd_iv = IV.from_frac(12000, 14237)
+    a_osc_p18_iv = -IV.from_int(25) / (IV.from_int(24) * fd_iv * (IV.from_int(25) - IV.from_int(24) * fd_iv))
+    grimm_conv = {}
+    for g_label, gn, gd in [("+0.07", 7, 100), ("-0.21", -21, 100), ("+0.02", 2, 100)]:
+        alp_iv = IV.from_frac(gn, gd) / fd_iv
+        grimm_conv[g_label] = {
+            "alpha_equiv": alp_iv.fmt(15),
+            "alpha_over_fd_sq": (IV.from_frac(gn, gd) / (fd_iv * fd_iv)).fmt(15),
+            "margin_above_alpha_osc": (alp_iv - a_osc_p18_iv).fmt(15),
+        }
+    grimm_neg_margin = (-IV.from_frac(21, 100) / fd_iv - a_osc_p18_iv).mid_float()
+    assert 0.0098 < grimm_neg_margin < 0.0100
+
+    def _obs_metrics(st, st0, alp_end, rng, k, a1):
+        b, d, v, u = st
+        b0, d0, v0, u0 = st0
         dm = fb * b + fd * d
         dm0 = fb * b0 + fd * d0
         fm = (fb * v + fd * u) / dm
         fm0 = (fb * v0 + fd * u0) / dm0
         dfs8 = (fm * dm) / (fm0 * dm0) - 1.0
         dpm = (dm / dm0) ** 2 - 1.0
-        yk = alp * k * k / (k * k + (a1 / rng) ** 2)
+        yk = alp_end * k * k / (k * k + (a1 / rng) ** 2)
         eps_y = fd * yk * d / dm
         eta = 2.0 * eps_y / (2.0 + eps_y)
-        obs_rows.append({
+        return d / b - 1.0, u / v - 1.0, dfs8, dpm, eta
+
+    # Observational bound mapping table (LCDM+rad)
+    # Note: Grimm+25 (arXiv:2502.12843) maps Gamma ~ f_d * alpha (so alpha = Gamma / f_d)
+    # and assumes the fifth force is negligible at early time -> baseline late onset z_on = 1.0.
+    fd_map = 1.0 if tamper == "grimm_mapping" else fd
+    z_on_grimm = 1089.0 if tamper == "grimm_late_onset" else 1.0
+    obs_specs = [
+        ("Desmond+26 stat (lam=8, k=0.1, z=0)", 7.7e-4, 8.0, 0.1, 0.0, None, None),
+        ("Desmond+26 sys (lam=8, k=0.1, z=0)", 1.7e-3, 8.0, 0.1, 0.0, None, None),
+        ("Desmond+26 sys (lam=100, k=0.1, z=0)", 1.7e-3, 100.0, 0.1, 0.0, None, None),
+        ("Clini+26 hint (0.005, lam=100, k=0.1, z=0)", 0.005, 100.0, 0.1, 0.0, None, None),
+        ("Grimm+25 Gamma=+0.07 (alpha=+0.07/fd, z_on=1.0, lam=100, k=0.1, z=0.55)", 0.07 / fd_map, 100.0, 0.1, 0.55, z_on_grimm, 0.07),
+        ("Grimm+25 Gamma=-0.21 (alpha=-0.21/fd, z_on=1.0, lam=100, k=0.1, z=0.55)", -0.21 / fd_map, 100.0, 0.1, 0.55, z_on_grimm, -0.21),
+        ("Grimm+25 fcst Gamma=+0.02 (alpha=+0.02/fd, z_on=1.0, lam=100, k=0.1, z=0.55)", 0.02 / fd_map, 100.0, 0.1, 0.55, z_on_grimm, 0.02),
+        ("Kesden+06 10% (lam=100, k=0.1, z=0)", 0.10, 100.0, 0.1, 0.0, None, None),
+        ("Short lam=0.1 (alpha=0.07, k=0.2, z=0; illustrative a_rec)", 0.07, 0.1, 0.2, 0.0, None, None),
+        ("Short lam=1.0 (alpha=0.07, k=0.2, z=0; illustrative a_rec)", 0.07, 1.0, 0.2, 0.0, None, None),
+    ]
+    obs_rows = []
+    for label, alp, rng, k, z, z_on, g_eq in obs_specs:
+        a1 = 1.0 / (1.0 + z)
+        if z_on is None or z_on >= 1089.0:
+            st = rk4_integrate(rng, alp, k, a_rec, a1, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), nsteps=1200)
+            st0 = rk4_integrate(rng, 0.0, k, a_rec, a1, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), nsteps=1200)
+            onset_lbl = "a_rec"
+        else:
+            a_on = 1.0 / (1.0 + z_on)
+            st = rk4_integrate_step_onset(rng, alp, k, a_rec, a_on, a1, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), n1=1200, n2=1200)
+            st0 = rk4_integrate(rng, 0.0, k, a_rec, a1, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), nsteps=2400)
+            onset_lbl = f"z_on={z_on:.1f}"
+        db, uv, dfs8, dpm, eta = _obs_metrics(st, st0, alp, rng, k, a1)
+        row = {
             "case": label,
             "alpha": alp,
+            "onset": onset_lbl,
             "range_Mpc": rng,
             "k_Mpc_inv": k,
             "z": z,
-            "d_over_b_minus_1": d / b - 1.0,
-            "u_over_v_minus_1": u / v - 1.0,
+            "d_over_b_minus_1": db,
+            "u_over_v_minus_1": uv,
+            "delta_fs8_frac": dfs8,
+            "delta_Pm_frac": dpm,
+            "eta_inst": eta,
+        }
+        if g_eq is not None:
+            row["Gamma_equiv"] = g_eq
+        obs_rows.append(row)
+
+    # Guard the corrected Grimm+25 alpha = Gamma/f_d mapping and late-onset scaling
+    assert abs(obs_rows[4]["alpha"] - 0.07 / fd) < 1.0e-12
+    assert abs(obs_rows[5]["alpha"] - (-0.21 / fd)) < 1.0e-12
+    assert abs(obs_rows[6]["alpha"] - 0.02 / fd) < 1.0e-12
+    assert obs_rows[4]["delta_Pm_frac"] < 0.01  # late onset vs +51.6% from a_rec
+    assert obs_rows[5]["delta_Pm_frac"] > -0.02  # late onset vs -71.9% from a_rec
+    assert obs_rows[6]["delta_Pm_frac"] < 0.002  # late onset vs +12.7% from a_rec
+    # Check instantaneous eta matches 2*Gamma/(2+Gamma) up to tiny Yukawa factor (0.9959) and bias
+    for idx, g_eq in [(4, 0.07), (5, -0.21), (6, 0.02)]:
+        eta_approx = 2.0 * g_eq / (2.0 + g_eq)
+        assert abs(obs_rows[idx]["eta_inst"] - eta_approx) < 2.0e-3
+
+    # Grimm+25 onset-profile sensitivity table (lam=100, k=0.1, z=0.55)
+    st0_055 = rk4_integrate(100.0, 0.0, 0.1, a_rec, a_055, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), nsteps=2400)
+    grimm_sens = {"step_onset": [], "de_proportional": []}
+    for g_eq in [0.07, -0.21, 0.02]:
+        alp = g_eq / fd
+        for z_on in [0.8, 1.0, 1.7, 2.0, 1089.0]:
+            if z_on >= 1089.0:
+                st = rk4_integrate(100.0, alp, 0.1, a_rec, a_055, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), nsteps=2400)
+                olbl = "a_rec (illustrative, not implied by bound)"
+            else:
+                st = rk4_integrate_step_onset(100.0, alp, 0.1, a_rec, 1.0 / (1.0 + z_on), a_055, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), n1=1200, n2=1200)
+                olbl = f"z_on={z_on:.1f}"
+            db, uv, dfs8, dpm, eta = _obs_metrics(st, st0_055, alp, 100.0, 0.1, a_055)
+            grimm_sens["step_onset"].append({
+                "Gamma": g_eq,
+                "alpha": alp,
+                "onset": olbl,
+                "d_over_b_minus_1": db,
+                "u_over_v_minus_1": uv,
+                "delta_fs8_frac": dfs8,
+                "delta_Pm_frac": dpm,
+                "eta_inst": eta,
+            })
+    # Published DE-proportional model Gamma(z) = Gamma_0 * Omega_L(z)/Omega_L,0 (Gamma_0 = -0.12 +/- 0.22)
+    E2_055 = orr * (1.55 ** 4) + om * (1.55 ** 3) + ol
+    for g0 in [0.10, -0.34]:
+        st = rk4_integrate_de_prop(100.0, g0, 0.1, a_rec, a_055, fb, fd, om, ol, orr, (a_rec, a_rec, a_rec, a_rec), nsteps=2400)
+        alp_end = (g0 / fd) / E2_055
+        db, uv, dfs8, dpm, eta = _obs_metrics(st, st0_055, alp_end, 100.0, 0.1, a_055)
+        grimm_sens["de_proportional"].append({
+            "Gamma_0": g0,
+            "alpha_0": g0 / fd,
+            "Gamma_z055": g0 / E2_055,
+            "d_over_b_minus_1": db,
+            "u_over_v_minus_1": uv,
             "delta_fs8_frac": dfs8,
             "delta_Pm_frac": dpm,
             "eta_inst": eta,
@@ -854,8 +1027,13 @@ def verify_theorem4() -> dict:
     return {
         "planck18_params": {"h": h, "om": om, "ol": ol, "or": orr, "fb": fb, "fd": fd},
         "rk4_step_halving_rel_err": conv_err,
+        "rk4_late_onset_rel_err": conv_late,
+        "rk4_de_prop_rel_err": conv_de,
         "eds_vs_lcdm_ratios": ratios,
+        "grimm25_coupling_conversion": grimm_conv,
+        "grimm25_neg_margin_above_alpha_osc_p18": grimm_neg_margin,
         "observational_mapping": obs_rows,
+        "grimm25_onset_sensitivity": grimm_sens,
         "compton_drag_lcdm_rad": cd_rows,
     }
 
@@ -867,9 +1045,12 @@ def run_tamper_tests(worst_case: tuple[float, float, float]) -> int:
         ("degeneracy_count", lambda: audit_shards("degeneracy_count")),
         ("wronskian", lambda: verify_theorem1("wronskian")),
         ("quartic", lambda: verify_theorem2("quartic")),
+        ("creminelli_equiv", lambda: verify_theorem2("creminelli_equiv")),
         ("alpha_osc", lambda: verify_theorem2("alpha_osc")),
         ("yukawa_cf", lambda: verify_theorem2("yukawa_cf")),
         ("euler_deficit", lambda: verify_theorem3(worst_case, "euler_deficit")),
+        ("grimm_mapping", lambda: verify_theorem4("grimm_mapping")),
+        ("grimm_late_onset", lambda: verify_theorem4("grimm_late_onset")),
     ]
     passed = 0
     for name, fn in tests:
@@ -909,7 +1090,7 @@ def main() -> int:
 
     t2 = verify_theorem2()
     print(
-        f"[OK] Theorem 2: quartic exact, "
+        f"[OK] Theorem 2: quartic exact, Creminelli+14 Eq.14 residual=0, "
         f"alpha_osc(0.84)={t2['constants']['solve_cpp']['alpha_osc']}, "
         f"alpha_osc(Planck18)={t2['constants']['Planck18']['alpha_osc']}, "
         f"Yukawa closed-form max GL8 diff={t2['yukawa_closed_form_max_gl8_diff']:.3e}"
@@ -923,14 +1104,34 @@ def main() -> int:
 
     t4 = verify_theorem4()
     print(
-        f"[OK] Theorem 4: RK4 conv={t4['rk4_step_halving_rel_err']:.3e}, "
+        f"[OK] Theorem 4: RK4 conv={t4['rk4_step_halving_rel_err']:.3e} "
+        f"(late={t4['rk4_late_onset_rel_err']:.3e}, DE={t4['rk4_de_prop_rel_err']:.3e}), "
         f"LCDM(a=.01)/EdS(lam=0.1,k=1e-3)={t4['eds_vs_lcdm_ratios'][0]['LCDM_a01_over_EdS']:.4f}, "
         f"LCDM(a_rec)/EdS={t4['eds_vs_lcdm_ratios'][0]['LCDM_arec_over_EdS']:.4f}, "
+        f"Grimm+25(z_on=1.0,G=+0.07) dPm={t4['observational_mapping'][4]['delta_Pm_frac']:+.4e}, "
         f"Compton-drag(z=0) u/v-1 / d/b-1={t4['compton_drag_lcdm_rad'][-1]['ratio_uv_to_db']:.5f}, "
         f"memory boost(lam=0.1,k=0.2)={t4['observational_mapping'][8]['delta_Pm_frac']/t4['observational_mapping'][8]['eta_inst']:.1f}x"
     )
 
     n_tamper = run_tamper_tests(audit["worst_euler_case"])
+
+    if "--write-candidate" in sys.argv:
+        cand = {
+            "claim": "partial result",
+            "problem": "PC-000048",
+            "problem_remains_open": True,
+            "revision": 1,
+            "shard_audit": audit,
+            "short_id": "PC-48",
+            "theorem_1": t1,
+            "theorem_2": t2,
+            "theorem_3": t3,
+            "theorem_4": t4,
+            "title": "Universality of free fall for dark matter and ordinary matter",
+        }
+        with open(os.path.join(ROOT, "candidate.json"), "w", encoding="utf-8") as f:
+            json.dump(cand, f, indent=2, sort_keys=True)
+            f.write("\n")
 
     verdict = {
         "problem": "PC-000048",
